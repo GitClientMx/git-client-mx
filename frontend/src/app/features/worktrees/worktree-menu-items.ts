@@ -137,6 +137,13 @@ export type WorktreeMenuPart = 'all' | 'agent' | 'rest';
           <span class="menu__hint">{{ hint }}</span>
         }
       </button>
+      @if (w.locked && !w.main) {
+        <button type="button" class="menu__item menu__item--danger" cdkMenuItem [disabled]="!actions.canForceRemove(w)" (cdkMenuItemTriggered)="actions.remove(w, true)">
+          <app-icon name="trash" [size]="14" />
+          <span>Force remove…</span>
+          <span class="menu__hint">Stop the agent, unlock the worktree and remove it</span>
+        </button>
+      }
     }
   `,
   styles: `

@@ -817,8 +817,10 @@ func (s *RoutineService) classify(ctx context.Context, root string, run settings
 // settleEmpty zegt of de run een routine is die niets vond: de agent meldde done (of dat stond al
 // vast, run.Nothing) terwijl de branch nog op zijn beginpunt staat. Dan ruimt het de lege branch en
 // de worktree op, maar alleen als er niets te verliezen valt: de branch heeft geen eigen commits en
-// de worktree geen wijzigingen (ook geen genegeerde bestanden). Is er iets, dan gebeurt er niets en
-// blijft de run "waiting". mark is waar als dit de eerste keer is en de run bewaard moet worden.
+// de worktree geen wijzigingen. Is er iets, dan gebeurt er niets en blijft de run "waiting". mark
+// is waar als dit de eerste keer is en de run bewaard moet worden. Genegeerde bestanden houden het
+// niet tegen: die zet het setupcommando er in elke nieuwe worktree neer (node_modules, een build),
+// en Remove stuurt de map dan naar de prullenbak, waar ze terug te halen zijn.
 // Lukt het opruimen niet (bijvoorbeeld omdat Claude Code nog draait en de worktree op slot staat),
 // dan geeft de run het slot toch vrij en probeert de volgende List het opnieuw.
 func (s *RoutineService) settleEmpty(ctx context.Context, root string, run settings.RoutineRun, state runState, branches map[string]git.Branch) (settled, mark bool) {
@@ -842,9 +844,6 @@ func (s *RoutineService) settleEmpty(ctx context.Context, root string, run setti
 	runner := s.workspace.git
 	status, err := runner.Status(ctx, run.Path)
 	if err != nil || len(status.Files) > 0 {
-		return false, false
-	}
-	if ignored, err := runner.HasIgnored(ctx, run.Path); err != nil || ignored {
 		return false, false
 	}
 

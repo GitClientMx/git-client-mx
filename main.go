@@ -92,6 +92,10 @@ func (terminal) Running(pid int, started time.Time) bool {
 	return desktop.Running(pid, started)
 }
 
+func (terminal) Stop(pid int, started time.Time) error {
+	return desktop.Stop(pid, started)
+}
+
 func (terminal) OpenDesktop(dir string) error {
 	return desktop.OpenClaudeDesktop(dir)
 }

@@ -72,7 +72,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   lfs_unlock_refused: 'The LFS server did not unlock this file. The lock may belong to someone else.',
   lfs_push_failed: 'Git LFS could not send the files to the LFS server. Check the connection and your login, and try again.',
   lfs_unlock_uncommitted: 'This file has changes that are not committed yet. Commit or discard them first, or unlock it anyway.',
-  worktree_locked: 'An agent is still running in this worktree. Let it finish (or stop it) before removing the worktree.',
+  worktree_locked: 'An agent is still running in this worktree. Let it finish, or use Force remove… in its menu to stop it and remove the worktree.',
   worktree_dirty: 'The worktree has changes that are not committed yet.',
   worktree_exists: 'A worktree or branch with this name already exists. Choose another name.',
   invalid_worktree_name: 'A name can only contain letters, digits, "-" and "_", starts with a letter or digit, and is at most 64 characters.',

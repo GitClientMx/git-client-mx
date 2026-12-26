@@ -174,6 +174,10 @@ type WorktreeRemoval struct {
 	Force bool `json:"force"`
 	// ForceBranch verwijdert met DeleteBranch ook een branch met commits die nergens anders staan.
 	ForceBranch bool `json:"forceBranch"`
+	// Unlock gaat door ondanks een lock: de Claude Code die de app er startte, stopt (zie Launcher.Stop), zijn
+	// terminals in de app sluiten en de lock gaat weg. Een lock van iemand anders gaat ook weg; wat die nog doet, loopt
+	// door zonder map.
+	Unlock bool `json:"unlock"`
 }
 
 // LaunchedAgent is een Claude Code die de app in een terminal startte.
@@ -194,6 +198,9 @@ type Launcher interface {
 	Launch(dir string, start agentcli.Start) (LaunchedAgent, error)
 	// Running zegt of het proces pid nog loopt en op started begon.
 	Running(pid int, started time.Time) bool
+	// Stop stopt het proces pid als het op started begon, en wacht tot het weg is. Loopt het niet meer, dan is dat
+	// geen fout.
+	Stop(pid int, started time.Time) error
 	// OpenDesktop opent in Claude Desktop een nieuwe Claude Code-sessie in dir. Die sessie is
 	// geen proces van de app: er is geen pid om te volgen.
 	OpenDesktop(dir string) error
@@ -1010,9 +1017,9 @@ func (s *WorktreeService) DismissStuck(ctx context.Context, root, path string) e
 	return nil
 }
 
-// Remove haalt de worktree op path weg. Draait er een agent (locked), dan weigert Remove. Met
-// wijzigingen die niet gecommit zijn alleen met Force; de map gaat dan naar de prullenbak. Dat
-// geldt ook als de map genegeerde bestanden heeft, ook zonder Force.
+// Remove haalt de worktree op path weg. Draait er een agent (locked), dan weigert Remove, behalve
+// met Unlock. Met wijzigingen die niet gecommit zijn alleen met Force; de map gaat dan naar de
+// prullenbak. Dat geldt ook als de map genegeerde bestanden heeft, ook zonder Force.
 func (s *WorktreeService) Remove(ctx context.Context, root, path string, removal WorktreeRemoval) error {
 	wt, err := s.find(ctx, root, path)
 	if err != nil {
@@ -1025,7 +1032,7 @@ func (s *WorktreeService) Remove(ctx context.Context, root, path string, removal
 	switch {
 	case samePath(wt.Path, root) || s.workspace.IsOpen(wt.Path):
 		return invalidArgument("this worktree is open in the app; close its tab first")
-	case wt.Locked:
+	case wt.Locked && !removal.Unlock:
 		return &Error{Code: CodeWorktreeLocked, Detail: wt.LockReason}
 	}
 
@@ -1035,6 +1042,11 @@ func (s *WorktreeService) Remove(ctx context.Context, root, path string, removal
 	}
 	if samePath(worktrees[0].Path, wt.Path) {
 		return invalidArgument("the main worktree cannot be removed")
+	}
+	if wt.Locked {
+		if err := s.forceUnlock(ctx, root, &wt); err != nil {
+			return err
+		}
 	}
 
 	if wt.Prunable {
@@ -1363,6 +1375,42 @@ func (s *WorktreeService) releaseStaleLock(ctx context.Context, root string, wt 
 	if s.workspace.git.UnlockWorktree(ctx, root, wt.Path) == nil {
 		wt.Locked, wt.LockReason = false, ""
 	}
+}
+
+// forceUnlock haalt de lock van wt weg, op verzoek van de gebruiker (WorktreeRemoval.Unlock). Is het de lock van een
+// Claude Code die de app startte, dan stopt die eerst: anders werkt hij door in een map die er niet meer is. De
+// terminals van de app in de worktree sluiten ook.
+func (s *WorktreeService) forceUnlock(ctx context.Context, root string, wt *git.Worktree) error {
+	if s.terminals != nil {
+		s.terminals.closeIn(wt.Path)
+	}
+	if err := s.stopOwnAgent(*wt); err != nil {
+		return toError(err)
+	}
+
+	if err := s.workspace.git.UnlockWorktree(ctx, root, wt.Path); err != nil {
+		// Liet de agent bij het stoppen zijn lock zelf al los, dan is er niets meer weg te halen.
+		if current, findErr := s.find(ctx, root, wt.Path); findErr != nil || current.Locked {
+			return toError(err)
+		}
+	}
+	wt.Locked, wt.LockReason = false, ""
+
+	return nil
+}
+
+// stopOwnAgent stopt de Claude Code waarvoor de app de lock van wt zette (agentLockReason), en wacht tot hij weg is: anders
+// houdt zijn werkmap de map vast, en kan git hem op Windows niet weghalen. Een andere lock heeft geen proces van de app.
+func (s *WorktreeService) stopOwnAgent(wt git.Worktree) error {
+	pid, started, ok := parseAgentLock(wt.LockReason)
+	if !ok || s.launch == nil {
+		return nil
+	}
+	if err := s.launch.Stop(pid, started); err != nil {
+		return fmt.Errorf("stopping the agent (pid %d): %w", pid, err)
+	}
+
+	return nil
 }
 
 // find zoekt de worktree op path onder de worktrees van root. Zo komt er alleen een pad bij git

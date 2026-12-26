@@ -291,10 +291,27 @@ describe('WorktreesPage', () => {
     expect(document.querySelector('.remove .dialog__hint')?.textContent).toContain('agent/one has 1 commit that is not in main');
     button(document.querySelector('.remove') as HTMLElement, 'Remove')?.click();
 
-    await vi.waitFor(() => expect(backend.removeWorktree).toHaveBeenCalledWith(REPOSITORY.root, one.path, { deleteBranch: true, force: true, forceBranch: true }));
+    await vi.waitFor(() => expect(backend.removeWorktree).toHaveBeenCalledWith(REPOSITORY.root, one.path, { deleteBranch: true, force: true, forceBranch: true, unlock: false }));
     // De verwijderde branch meldt het undo-aanbod rechtsonder, met Undo; de pagina zegt het niet nog eens.
     await vi.waitFor(() => expect(backend.worktrees).toHaveBeenCalledTimes(2));
     expect(successToasts()).toEqual([]);
+  });
+
+  it('haalt een vergrendelde worktree geforceerd weg: de agent stopt eerst', async () => {
+    const reason = 'Claude Code, started by Git Client MX (pid 29388, 2026-12-25T16:02:42Z)';
+    const one = agentWorktree('one', { locked: true, lockReason: reason });
+
+    backend.worktrees.mockResolvedValue(worktreeList([worktree(), one]));
+
+    const root = await render();
+
+    await vi.waitFor(() => expect(button(root, 'Continue in Claude Code')?.disabled).toBe(true));
+    (await fromMenu(root, 'More actions', 'Force remove…')).click();
+    await vi.waitFor(() => expect(document.querySelector('.remove .dialog__title')?.textContent).toContain('Force remove the worktree one?'));
+    expect(document.querySelector('.remove__warning')?.textContent).toContain(reason);
+    button(document.querySelector('.remove') as HTMLElement, 'Stop agent and remove')?.click();
+
+    await vi.waitFor(() => expect(backend.removeWorktree).toHaveBeenCalledWith(REPOSITORY.root, one.path, { deleteBranch: true, force: false, forceBranch: true, unlock: true }));
   });
 
   it('verplaatst een worktree naar de gekozen map', async () => {

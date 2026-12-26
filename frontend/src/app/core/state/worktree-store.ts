@@ -415,17 +415,24 @@ export class WorktreeStore {
   /**
    * Haalt een worktree weg, en met `deleteBranch` ook zijn branch (terug te halen met Undo).
    * `force` gaat door ondanks wijzigingen die nog niet gecommit zijn (die gaan naar de
-   * prullenbak); `forceBranch` verwijdert ook een branch die nog niet gemerged is.
+   * prullenbak); `forceBranch` verwijdert ook een branch die nog niet gemerged is. `unlock` gaat
+   * door ondanks een lock: de agent die de app er startte stopt eerst.
    *
    * @returns `not_merged` als de worktree weg is maar de branch nog commits had die nergens
    *   anders staan; de weergave kan dan vragen of die toch weg mag.
    */
-  async remove(worktree: WorktreeInfo, deleteBranch: boolean, force: boolean, forceBranch = false): Promise<'ok' | 'not_merged' | 'failed'> {
+  async remove(
+    worktree: WorktreeInfo,
+    deleteBranch: boolean,
+    force: boolean,
+    forceBranch = false,
+    unlock = false,
+  ): Promise<'ok' | 'not_merged' | 'failed'> {
 
     let notMerged = false;
     const ok = await this.act(async (root) => {
       try {
-        await this.backend.removeWorktree(root, worktree.path, { deleteBranch, force, forceBranch });
+        await this.backend.removeWorktree(root, worktree.path, { deleteBranch, force, forceBranch, unlock });
       } catch (error) {
         const appError = toAppError(error);
 
