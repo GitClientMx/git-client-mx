@@ -22792,6 +22792,13 @@ export class WorktreeRemoval {
      */
     "forceBranch": boolean;
 
+    /**
+     * Unlock gaat door ondanks een lock: de Claude Code die de app er startte, stopt (zie Launcher.Stop), zijn
+     * terminals in de app sluiten en de lock gaat weg. Een lock van iemand anders gaat ook weg; wat die nog doet, loopt
+     * door zonder map.
+     */
+    "unlock": boolean;
+
     /** Creates a new WorktreeRemoval instance. */
     constructor($$source: Partial<WorktreeRemoval> = {}) {
         if (!("deleteBranch" in $$source)) {
@@ -22802,6 +22809,9 @@ export class WorktreeRemoval {
         }
         if (!("forceBranch" in $$source)) {
             this["forceBranch"] = false;
+        }
+        if (!("unlock" in $$source)) {
+            this["unlock"] = false;
         }
 
         Object.assign(this, $$source);

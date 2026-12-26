@@ -78,6 +78,15 @@ export class WorktreeActions {
     return !this.store.busy() && !worktree.main && !worktree.current && !worktree.locked && !this.isOpen(worktree);
   }
 
+  /**
+   * Geforceerd weghalen is er alleen voor een worktree met een lock, zoals een agent die bleef openstaan nadat zijn
+   * werk klaar was. Verder gelden dezelfde grenzen als bij Remove.
+   */
+  canForceRemove(worktree: WorktreeInfo): boolean {
+
+    return !this.store.busy() && !worktree.main && !worktree.current && worktree.locked && !this.isOpen(worktree);
+  }
+
   /** Claude Code starten kan in elke worktree die er is, behalve waar al een agent in draait. */
   canStart(worktree: WorktreeInfo): boolean {
 
@@ -334,10 +343,13 @@ export class WorktreeActions {
     await this.store.load(true);
   }
 
-  /** Vraagt of de worktree weg mag, en of zijn branch mee moet. */
-  async remove(worktree: WorktreeInfo): Promise<void> {
+  /**
+   * Vraagt of de worktree weg mag, en of zijn branch mee moet. Met `unlock` ook als er een agent in draait: die stopt
+   * dan eerst (zie canForceRemove).
+   */
+  async remove(worktree: WorktreeInfo, unlock = false): Promise<void> {
 
-    const choice = await confirmRemove(this.dialog, worktree, this.base());
+    const choice = await confirmRemove(this.dialog, worktree, this.base(), unlock);
 
     if (choice === null) {
       return;
@@ -346,7 +358,7 @@ export class WorktreeActions {
     // De dialoog zei al wat er meegaat: ongecommitte bestanden naar de prullenbak, en een branch
     // met eigen commits (terug te halen met Undo).
     const forceBranch = choice.deleteBranch && worktree.ahead > 0;
-    const outcome = await this.store.remove(worktree, choice.deleteBranch, worktree.changed > 0, forceBranch);
+    const outcome = await this.store.remove(worktree, choice.deleteBranch, worktree.changed > 0, forceBranch, unlock);
 
     if (outcome !== 'not_merged') {
       return;

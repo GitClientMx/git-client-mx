@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"errors"
 	"math"
 	"os"
 	"time"
@@ -108,6 +109,45 @@ func Running(pid int, started time.Time) bool {
 	created, err := creationTime(process)
 
 	return err == nil && created.Equal(started)
+}
+
+// stopWait is hoe lang Stop wacht tot een gestopt proces echt weg is en zijn bestanden loslaat.
+const stopWait = 5 * time.Second
+
+// Stop stopt het proces pid, maar alleen als het op started begon: een ander proces dat het pid later kreeg, blijft
+// draaien. Loopt het proces niet meer, dan is er niets te doen. Stop wacht tot het proces weg is, zodat git daarna de
+// map kan weghalen.
+func Stop(pid int, started time.Time) error {
+	if pid <= 0 || pid > math.MaxUint32 {
+		return nil
+	}
+
+	access := uint32(windows.PROCESS_QUERY_LIMITED_INFORMATION | windows.PROCESS_TERMINATE | windows.SYNCHRONIZE)
+	process, err := windows.OpenProcess(access, false, uint32(pid))
+	if err != nil {
+		// Weg, of van een andere gebruiker: dan niet de Claude Code van de app.
+		return nil
+	}
+
+	return errors.Join(stopProcess(process, started), windows.CloseHandle(process))
+}
+
+func stopProcess(process windows.Handle, started time.Time) error {
+	if event, err := windows.WaitForSingleObject(process, 0); err != nil || event != uint32(windows.WAIT_TIMEOUT) {
+		return err
+	}
+	if created, err := creationTime(process); err != nil || !created.Equal(started) {
+		return err
+	}
+
+	if err := windows.TerminateProcess(process, 1); err != nil {
+		return os.NewSyscallError("TerminateProcess", err)
+	}
+	if _, err := windows.WaitForSingleObject(process, uint32(stopWait.Milliseconds())); err != nil {
+		return os.NewSyscallError("WaitForSingleObject", err)
+	}
+
+	return nil
 }
 
 // processStart is de starttijd van het proces pid.

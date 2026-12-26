@@ -78,6 +78,9 @@ type fakeLauncher struct {
 	desktop []string
 	// clis zijn de agents die Launch startte (agentcli).
 	clis []string
+	// stopped zijn de pids waarvoor Stop werd aangeroepen; stopErr is wat Stop dan teruggeeft.
+	stopped []int
+	stopErr error
 }
 
 func (f *fakeLauncher) Launch(dir string, start agentcli.Start) (LaunchedAgent, error) {
@@ -105,6 +108,24 @@ func (f *fakeLauncher) Running(pid int, started time.Time) bool {
 	_, ok := f.running[pid]
 
 	return ok && started.Equal(fakeStart)
+}
+
+func (f *fakeLauncher) Stop(pid int, started time.Time) error {
+	f.mu.Lock()
+	f.stopped = append(f.stopped, pid)
+	if f.stopErr != nil {
+		f.mu.Unlock()
+
+		return f.stopErr
+	}
+	done, ok := f.running[pid]
+	if ok && started.Equal(fakeStart) {
+		delete(f.running, pid)
+		close(done)
+	}
+	f.mu.Unlock()
+
+	return nil
 }
 
 func (f *fakeLauncher) OpenDesktop(dir string) error {
@@ -674,6 +695,53 @@ func TestStartAgentLocksTheWorktreeWhileClaudeRuns(t *testing.T) {
 
 	if err := w.service.Remove(ctx, w.root, one, WorktreeRemoval{}); err != nil {
 		t.Errorf("Remove na afloop: %v", err)
+	}
+}
+
+func TestRemoveWithUnlockStopsTheAgentFirst(t *testing.T) {
+	t.Parallel()
+
+	w := newWorktreeEnv(t)
+	ctx := context.Background()
+	running, foreign, stubborn := w.create("running"), w.create("foreign"), w.create("stubborn")
+
+	// Een Claude Code van de app die nog loopt, zoals een routine waarvan de terminal openbleef.
+	if err := w.service.StartAgent(ctx, w.root, running); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.service.Remove(ctx, w.root, running, WorktreeRemoval{Unlock: true}); err != nil {
+		t.Fatalf("Remove met Unlock: %v", err)
+	}
+	if !slices.Equal(w.launcher.stopped, []int{1001}) {
+		t.Errorf("gestopt: %v, want [1001]", w.launcher.stopped)
+	}
+	if w.launcher.Running(1001, fakeStart) {
+		t.Error("de Claude Code van running loopt nog")
+	}
+
+	// Een lock van iemand anders: geen proces om te stoppen, wel weg op verzoek.
+	runIn(t, w.root, "worktree", "lock", "--reason", "claude agent foreign (pid 4242)", foreign)
+	if err := w.service.Remove(ctx, w.root, foreign, WorktreeRemoval{Unlock: true}); err != nil {
+		t.Fatalf("Remove met Unlock van een vreemde lock: %v", err)
+	}
+	if len(w.launcher.stopped) != 1 {
+		t.Errorf("gestopt: %v; een vreemde lock heeft geen proces van de app", w.launcher.stopped)
+	}
+
+	// Lukt stoppen niet, dan blijven lock en worktree staan.
+	w.launcher.running[77] = make(chan struct{})
+	runIn(t, w.root, "worktree", "lock", "--reason", agentLockReason(LaunchedAgent{PID: 77, Started: fakeStart}), stubborn)
+	w.launcher.stopErr = errors.New("access denied")
+	if err := w.service.Remove(ctx, w.root, stubborn, WorktreeRemoval{Unlock: true}); err == nil {
+		t.Fatal("Remove hoort te falen als de agent niet stopt")
+	}
+	if locked, _ := w.lockOf(stubborn); !locked {
+		t.Error("de lock van stubborn hoort te blijven")
+	}
+
+	list := w.list()
+	if len(list.Worktrees) != 2 {
+		t.Errorf("Worktrees = %+v, want de hoofdmap en stubborn", list.Worktrees)
 	}
 }
 

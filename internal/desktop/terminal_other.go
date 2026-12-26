@@ -20,3 +20,9 @@ func OpenTerminal(string, agentcli.Start) (Claude, error) {
 func Running(int, time.Time) bool {
 	return true
 }
+
+// Stop kan hier geen proces van de app stoppen: dat draait op Windows. Een lock blijft dan de enige rem, en die haalt
+// de gebruiker zelf weg.
+func Stop(int, time.Time) error {
+	return nil
+}

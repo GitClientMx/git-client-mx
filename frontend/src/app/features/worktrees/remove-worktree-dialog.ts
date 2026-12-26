@@ -6,10 +6,14 @@ import { plural } from '../../shared/format';
 import { openDialog } from '../../shared/ui/open-dialog';
 import { ChangedChecked } from '../../shared/ui/field-events';
 
-/** Wat de dialoog nodig heeft: de worktree en de branch waar hij tegen vergeleken wordt. */
+/**
+ * Wat de dialoog nodig heeft: de worktree, de branch waar hij tegen vergeleken wordt, en of de lock ondanks een agent
+ * weg moet (Force remove).
+ */
 interface RemoveContext {
   worktree: WorktreeInfo;
   base: string;
+  unlock: boolean;
 }
 
 /** De keuze uit de dialoog. */
@@ -28,9 +32,16 @@ export interface RemoveChoice {
   template: `
     @let w = context.worktree;
     <div class="dialog remove">
-      <h2 id="remove-title" class="dialog__title">Remove the worktree {{ w.name }}?</h2>
+      <h2 id="remove-title" class="dialog__title">{{ context.unlock ? 'Force remove' : 'Remove' }} the worktree {{ w.name }}?</h2>
       <div id="remove-message" class="dialog__message remove__message">
         <p>The folder <span class="mono">{{ w.path }}</span> is removed.</p>
+        @if (context.unlock) {
+          <p class="remove__warning">
+            The worktree is locked<span class="selectable">{{ w.lockReason ? ': ' + w.lockReason : '' }}</span>. If the app started that agent, it is
+            stopped first, and whatever it has not committed or said yet is lost. Any other lock is removed as well; a program that holds it keeps
+            running without its folder.
+          </p>
+        }
         @if (w.changed > 0) {
           <p class="remove__warning">
             It has {{ plural(w.changed, 'uncommitted file') }}. The folder goes to the Recycle Bin, so you can still get them back.
@@ -54,7 +65,7 @@ export interface RemoveChoice {
       <div class="dialog__actions">
         <button type="button" class="button" cdkFocusInitial (click)="ref.close(null)">Cancel</button>
         <button type="button" class="button button--primary button--danger" (click)="ref.close({ deleteBranch: deleteBranch() && w.branch !== '' })">
-          Remove
+          {{ context.unlock ? 'Stop agent and remove' : 'Remove' }}
         </button>
       </div>
     </div>
@@ -83,14 +94,14 @@ export class RemoveWorktreeDialog {
 }
 
 /**
- * Vraagt of `worktree` weg mag.
+ * Vraagt of `worktree` weg mag; met `unlock` ook als er een agent in draait.
  *
  * @returns de keuze, of `null` bij annuleren.
  */
-export async function confirmRemove(dialog: Dialog, worktree: WorktreeInfo, base: string): Promise<RemoveChoice | null> {
+export async function confirmRemove(dialog: Dialog, worktree: WorktreeInfo, base: string, unlock = false): Promise<RemoveChoice | null> {
 
   return (await openDialog<RemoveChoice | null, RemoveContext>(dialog, RemoveWorktreeDialog, {
-    data: { worktree, base },
+    data: { worktree, base, unlock },
     role: 'alertdialog',
     ariaLabelledBy: 'remove-title',
     ariaDescribedBy: 'remove-message',
