@@ -138,8 +138,9 @@ func (s *WorktreeService) CleanUpAgent(ctx context.Context, seen AgentCleanup) e
 	}
 }
 
-// stopAgent sluit de terminals in de worktree op path en haalt de lock weg die de app voor zijn Claude Code zette. Zonder
-// dat houdt een Claude Code die na done of blocked openstaat de worktree vast. Een lock van iemand anders blijft staan.
+// stopAgent sluit de terminals in de worktree op path, stopt de Claude Code die de app er startte en haalt zijn lock weg.
+// Zonder dat houdt een Claude Code die na done of blocked openstaat de worktree vast: met de lock, en op Windows ook met
+// zijn werkmap. Een lock van iemand anders blijft staan.
 func (s *WorktreeService) stopAgent(ctx context.Context, root, path string) {
 	if s.terminals != nil {
 		s.terminals.closeIn(path)
@@ -150,6 +151,12 @@ func (s *WorktreeService) stopAgent(ctx context.Context, root, path string) {
 		return
 	}
 	if _, _, ok := parseAgentLock(wt.LockReason); !ok {
+		return
+	}
+	if err := s.stopOwnAgent(wt); err != nil {
+		// Liever een lock die blijft dan een worktree die verdwijnt onder een agent die nog loopt.
+		slog.Warn("agent niet gestopt", "path", wt.Path, "error", err)
+
 		return
 	}
 	if err := s.workspace.git.UnlockWorktree(ctx, root, wt.Path); err != nil {

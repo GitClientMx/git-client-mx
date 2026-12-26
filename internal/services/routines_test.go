@@ -336,6 +336,43 @@ func TestRoutineStillRunningClaudeCodeDoesNotStopItsCleanup(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Errorf("de gelockte worktree staat er nog: %v", err)
 	}
+	// Alleen het slot weghalen is niet genoeg: op Windows houdt de werkmap van Claude Code de map vast.
+	if !slices.Equal(r.launcher.stopped, []int{4242}) {
+		t.Errorf("gestopt: %v, want [4242]", r.launcher.stopped)
+	}
+}
+
+func TestRoutineCleansUpAfterTheSetupCommandLeftIgnoredFiles(t *testing.T) {
+	t.Parallel()
+
+	r := newRoutineEnv(t)
+	started := r.run(BuiltinRoutineTests)
+	path := started.Paths[0]
+
+	// Zoals na npm ci in het setupcommando: genegeerde bestanden, geen wijzigingen.
+	exclude := filepath.Join(r.root, ".git", "info", "exclude")
+	if err := os.MkdirAll(filepath.Dir(exclude), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exclude, []byte("node_modules/\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(path, "node_modules", "left-pad"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(path, "node_modules", "left-pad", "index.js"), []byte("x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.statuses.set(path, AgentDone, "nothing to do")
+
+	info := r.info(BuiltinRoutineTests)
+	if info.OpenBranch != "" || !info.CanRun || info.LastResult != "nothing" {
+		t.Fatalf("na done met genegeerde bestanden = %+v", info)
+	}
+	// De genegeerde bestanden zijn terug te halen uit de prullenbak.
+	if len(r.trashed) != 1 || !samePath(r.trashed[0], path) {
+		t.Errorf("prullenbak = %v", r.trashed)
+	}
 }
 
 func TestRoutineStartsAgainWhenItsBranchWasMerged(t *testing.T) {
