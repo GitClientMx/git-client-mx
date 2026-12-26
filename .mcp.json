@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+   "git-client-mx": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote@0.14.3",
+        "http://127.0.0.1:39218/mcp",
+        "--header",
+        "Authorization:${MCP_AUTHORIZATION}"
+      ],
+      "env": {
+        "MCP_AUTHORIZATION": "Bearer vX-ojLQjRYr0DnIgewlTvXtSseujNkNTo-vFOGVwYek"
+      }
+    }
+
+  }
+}
