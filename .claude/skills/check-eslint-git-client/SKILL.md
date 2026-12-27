@@ -1,9 +1,9 @@
 ---
 name: check-eslint-git-client
 description: |
-  Draait ESLint in JavaScript- en TypeScript-projecten, analyseert de lintfouten en -waarschuwingen en helpt ze op te lossen.
+  Runs ESLint in JavaScript and TypeScript projects, analyzes the lint errors and warnings, and helps resolve them.
 
-  Gebruik deze skill als het project een ESLint-configuratie heeft (eslint.config.js/.mjs/.ts, .eslintrc* of eslintConfig in package.json) en de gebruiker vraagt om te linten, ESLint te draaien of lintfouten op te lossen; bij foutmeldingen met ESLint-regelnamen zoals no-unused-vars, @typescript-eslint/no-explicit-any of react-hooks/exhaustive-deps; bij een falende lintstap in CI; of bij een pre-commit-check die op ESLint faalt. Niet voor andere talen (zoals Python of PHP), puur Prettier-opmaak of een CI-fout die niet uit de lintstap komt.
+  Use when the project has an ESLint configuration (eslint.config.js/.mjs/.ts, .eslintrc* or eslintConfig in package.json) and the user asks to lint, run ESLint or fix lint errors; for error messages with ESLint rule names such as no-unused-vars, @typescript-eslint/no-explicit-any or react-hooks/exhaustive-deps; for a failing lint step in CI; or for a pre-commit check that fails on ESLint. Not for other languages (such as Python or PHP), pure Prettier formatting or a CI failure that does not come from the lint step.
 when_to_use: fix eslint
 allowed-tools: [Bash, Read, Edit]
 effort: high
@@ -12,46 +12,46 @@ model: claude-sonnet-5
 
 # Check Eslint
 
-Deze skill bewaakt de codekwaliteit van het project door ESLint te draaien en de resultaten te analyseren.
+This skill safeguards the project's code quality by running ESLint and analyzing the results.
 
-## Werkwijze
+## Workflow
 
-1. **Controleer de ESLint-configuratie**
-   - Zoek naar `.eslintrc*` of ESLint-configuratie in `package.json`/`eslint.config.js`.
-   - Controleer of ESLint als dependency aanwezig is (`node_modules/.bin/eslint`) of via een script (`npm run lint`).
+1. **Check the ESLint configuration**
+   - Look for `.eslintrc*` or ESLint configuration in `package.json`/`eslint.config.js`.
+   - Check whether ESLint is available as a dependency (`node_modules/.bin/eslint`) or through a script (`npm run lint`).
 
-2. **Voer ESLint uit**
-   - Gebruik bij voorkeur het bestaande lint-script, bijvoorbeeld:
+2. **Run ESLint**
+   - Preferably use the existing lint script, for example:
 ```bash
 npm run lint
 ```
-   - Is er geen script, roep ESLint dan direct aan:
+   - If there is no script, call ESLint directly:
 ```bash
 npx eslint . --ext .js,.jsx,.ts,.tsx
 ```
-   - Voeg `--fix` toe wanneer de gebruiker automatisch herstelbare problemen wil laten oplossen:
+   - Add `--fix` when the user wants automatically fixable problems to be resolved:
 ```bash
 npx eslint . --fix
 ```
 
-3. **Analyseer de output**
-   - Lees de foutmeldingen en waarschuwingen zorgvuldig.
-   - Groepeer problemen per bestand en per type (errors vs. warnings).
-   - Geef prioriteit aan errors boven warnings.
+3. **Analyze the output**
+   - Read the error messages and warnings carefully.
+   - Group problems by file and by type (errors vs. warnings).
+   - Prioritize errors over warnings.
 
-4. **Los problemen op**
-   - Open de betreffende bestanden met Read.
-   - Pas de code aan met Edit om de gerapporteerde problemen te verhelpen, zonder de functionaliteit te breken.
-   - Draai ESLint opnieuw om te verifiëren dat de problemen zijn opgelost.
+4. **Resolve problems**
+   - Open the relevant files with Read.
+   - Modify the code with Edit to fix the reported problems without breaking functionality.
+   - Run ESLint again to verify that the problems have been resolved.
 
-5. **Rapporteer**
-   - Geef een korte, duidelijke samenvatting van:
-     - hoeveel problemen er waren (errors/warnings),
-     - wat er is opgelost,
-     - wat er eventueel nog handmatige aandacht vereist (bijv. architecturale keuzes of onduidelijke regels).
+5. **Report**
+   - Give a short, clear summary of:
+     - how many problems there were (errors/warnings),
+     - what was resolved,
+     - what, if anything, still requires manual attention (e.g. architectural choices or unclear rules).
 
-## Aandachtspunten
+## Points of attention
 
-- Wijzig geen ESLint-regels of configuratie zonder expliciete toestemming van de gebruiker.
-- Voer geen `--fix` uit op bestanden die niet onder versiebeheer staan, tenzij de gebruiker dit vraagt.
-- Als ESLint niet geïnstalleerd is, meld dit aan de gebruiker en stel voor het te installeren in plaats van dit zelf te doen zonder bevestiging.
+- Do not change any ESLint rules or configuration without the user's explicit permission.
+- Do not run `--fix` on files that are not under version control, unless the user asks for it.
+- If ESLint is not installed, tell the user and suggest installing it instead of doing so yourself without confirmation.
